@@ -1,0 +1,5 @@
+<resources>
+    <!-- Distinguish the two services when testing alongside a release install. -->
+    <string name="app_name" translatable="false">Joyride Dev</string>
+    <string name="controls_name" translatable="false">Joyride Controls (Dev)</string>
+</resources>

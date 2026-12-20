@@ -1,0 +1,21 @@
+<resources>
+    <string name="galaxy_hint">Installed apps → %1$s\nBlocked? Return to Joyride.</string>
+    <string name="galaxy_help">If Android showed a restriction warning, go to App info → ⋮ → Allow restricted settings.\nIn Accessibility, open Installed apps → %1$s and use the top switch.</string>
+    <string name="galaxy_warning_only">Only if blocked</string>
+    <string name="galaxy_retry">Scroll to Installed apps and find %1$s. Turn on the top switch, then review the prompt.</string>
+    <string name="galaxy_accessibility">Accessibility</string>
+    <string name="galaxy_installed_apps">Installed apps</string>
+    <string name="galaxy_interaction">Interaction and dexterity</string>
+    <string name="galaxy_accessibility_shortcuts">Accessibility shortcuts</string>
+    <string name="galaxy_advanced">Advanced settings</string>
+    <string name="galaxy_example_count">1 app</string>
+    <string name="galaxy_installed">Installed</string>
+    <string name="galaxy_privacy">Privacy</string>
+    <string name="galaxy_app_info">App info</string>
+    <string name="galaxy_allow_restricted">Allow restricted settings</string>
+    <string name="galaxy_off">Off</string>
+    <string name="galaxy_shortcut">%1$s shortcut</string>
+    <string name="galaxy_notifications">Notifications</string>
+    <string name="galaxy_permissions">Permissions</string>
+    <string name="galaxy_about">About Accessibility</string>
+</resources>
