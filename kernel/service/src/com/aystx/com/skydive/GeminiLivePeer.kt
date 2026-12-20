@@ -18,6 +18,7 @@ import android.util.Base64
 import android.util.Log
 import com.aystx.com.BackendConfig
 import okhttp3.*
+import okio.ByteString
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -124,13 +125,28 @@ internal class GeminiLivePeer(
                 if (!closed) handleServerMessage(text)
             }
 
+            override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+                // Gemini Live BidiGenerateContent sends JSON frames as binary UTF-8 ByteStrings.
+                if (!closed) handleServerMessage(bytes.utf8())
+            }
+
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                Log.w(TAG, "WebSocket failure: ${t.message}")
-                if (!closed) main.post { owner.end("Gemini Live connection lost") }
+                val detail = response?.code?.let { "HTTP $it" } ?: t.message.orEmpty()
+                Log.w(TAG, "WebSocket failure: $detail", t)
+                if (!closed) main.post { owner.end("Gemini Live failed: $detail") }
+            }
+
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                Log.w(TAG, "WebSocket closing: $code $reason")
+                webSocket.close(1000, null)
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                if (!closed && ready) main.post { owner.end("Gemini Live session ended") }
+                Log.w(TAG, "WebSocket closed: $code $reason")
+                if (!closed && reason != "resuming") {
+                    val msg = if (reason.isNotBlank()) "Gemini closed ($code): $reason" else "Gemini Live ended ($code)"
+                    main.post { owner.end(msg) }
+                }
             }
         })
     }
@@ -162,7 +178,7 @@ internal class GeminiLivePeer(
         )
 
         val setup = JSONObject()
-            .put("model", config.geminiModel)
+            .put("model", config.geminiModel.let { if (it.startsWith("models/")) it else "models/$it" })
             .put("generationConfig", JSONObject()
                 .put("responseModalities", JSONArray().put(if (voiceMode) "AUDIO" else "TEXT")))
             .put("systemInstruction", JSONObject()
@@ -282,7 +298,14 @@ internal class GeminiLivePeer(
 
     private fun startScreenCapture() {
         val mgr = owner.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        projection = mgr.getMediaProjection(-1, permission)
+        projection = mgr.getMediaProjection(-1, permission)?.apply {
+            // Mandatory on Android 14+ before createVirtualDisplay()
+            registerCallback(object : MediaProjection.Callback() {
+                override fun onStop() {
+                    if (!closed) main.post { owner.end("Screen capture stopped") }
+                }
+            }, captureHandler)
+        }
         rebuildVirtualDisplay()
     }
 

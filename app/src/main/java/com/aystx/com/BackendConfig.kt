@@ -86,6 +86,6 @@ class BackendConfig(context: Context) {
     }
 
     companion object {
-        const val DEFAULT_GEMINI_MODEL = "models/gemini-4-live"
+        const val DEFAULT_GEMINI_MODEL = "models/gemini-live-1"
     }
 }

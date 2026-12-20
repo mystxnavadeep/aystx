@@ -80,8 +80,8 @@ jobs:
             } >> "$GITHUB_ENV"
           fi
 
-      - name: Run unit tests, lint, and assemble release APK
-        run: ./gradlew testDebugUnitTest lintRelease assembleRelease --no-daemon
+      - name: Run debug build, unit tests, lint, and assemble release APK
+        run: ./gradlew assembleDebug testDebugUnitTest lintRelease assembleRelease --no-daemon
 
       - name: Verify APK alignment, signature, and package metadata
         run: |
