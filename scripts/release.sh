@@ -25,6 +25,6 @@ apk="$out/app-release.apk"
 "$tools/zipalign" -c -P 16 4 "$apk"
 "$tools/apksigner" verify --verbose --print-certs "$apk"
 cd "$out"
-cp app-release.apk joyride.apk
-shasum -a 256 joyride.apk > joyride.apk.sha256
-shasum -a 256 -c joyride.apk.sha256
+cp app-release.apk aystx.apk
+shasum -a 256 aystx.apk > aystx.apk.sha256
+shasum -a 256 -c aystx.apk.sha256

@@ -1,0 +1,127 @@
+name: Build and Release APK
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK Platform 37 and Build Tools 37.0.0
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-37" "build-tools;37.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run Node runtime tests
+        run: node --test tests/*.test.mjs
+
+      - name: Prepare APK signing keystore
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          if [ -n "$SIGNING_KEYSTORE_BASE64" ]; then
+            echo "$SIGNING_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+            {
+              echo "SIGNING_KEYSTORE=$RUNNER_TEMP/release.keystore"
+              echo "SIGNING_STORE_PASSWORD=$SIGNING_STORE_PASSWORD"
+              echo "SIGNING_KEY_ALIAS=$SIGNING_KEY_ALIAS"
+              echo "SIGNING_KEY_PASSWORD=$SIGNING_KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+          else
+            CI_PASS="aystx-ci-signing-key"
+            keytool -genkeypair -noprompt \
+              -keystore "$RUNNER_TEMP/release.p12" \
+              -storetype PKCS12 \
+              -alias aystx \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$CI_PASS" -keypass "$CI_PASS" \
+              -dname "CN=aystx, OU=Android, O=aystx"
+            {
+              echo "SIGNING_KEYSTORE=$RUNNER_TEMP/release.p12"
+              echo "SIGNING_STORE_PASSWORD=$CI_PASS"
+              echo "SIGNING_KEY_ALIAS=aystx"
+              echo "SIGNING_KEY_PASSWORD=$CI_PASS"
+            } >> "$GITHUB_ENV"
+          fi
+
+      - name: Run unit tests, lint, and assemble release APK
+        run: ./gradlew testDebugUnitTest lintRelease assembleRelease --no-daemon
+
+      - name: Verify APK alignment, signature, and package metadata
+        run: |
+          TOOLS="$ANDROID_HOME/build-tools/37.0.0"
+          APK="app/build/outputs/apk/release/app-release.apk"
+          "$TOOLS/zipalign" -c -P 16 4 "$APK"
+          "$TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          BADGING="$("$TOOLS/aapt2" dump badging "$APK")"
+          echo "$BADGING" | head -n 5
+          echo "$BADGING" | grep -q "package: name='com.aystx.com'"
+          echo "$BADGING" | grep -q "application-label:'aystx'"
+
+      - name: Package release assets
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/aystx.apk
+          (cd dist && sha256sum aystx.apk > aystx.apk.sha256 && sha256sum -c aystx.apk.sha256)
+
+      - name: Upload APK workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aystx-apk
+          path: |
+            dist/aystx.apk
+            dist/aystx.apk.sha256
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | cut -d'"' -f2)"
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="v$VERSION"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/aystx.apk dist/aystx.apk.sha256 --clobber
+          else
+            gh release create "$TAG" dist/aystx.apk dist/aystx.apk.sha256 \
+              --title "aystx $TAG" \
+              --notes "Automated release APK build for aystx (\`com.aystx.com\`)." \
+              --target "$GITHUB_SHA"
+          fi

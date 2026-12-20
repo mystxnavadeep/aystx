@@ -1,14 +1,14 @@
 plugins { id("com.android.application") }
 
 android {
-    namespace = "inc.fun.joyride"
+    namespace = "com.aystx.com"
     compileSdk = 37
     // F-Droid requires the APK signature block to omit Play dependency metadata.
     dependenciesInfo { includeInApk = false }
     // Package native libraries unchanged so builds match with or without the NDK.
     packaging.jniLibs.keepDebugSymbols += "**/*.so"
     defaultConfig {
-        applicationId = "inc.fun.joyride"
+        applicationId = "com.aystx.com"
         minSdk = 33
         targetSdk = 37
         versionCode = 26
@@ -25,13 +25,22 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    val releaseStore = providers.environmentVariable("SKYDROID_STORE").orNull
-    if (releaseStore != null) {
+    val signingStore = providers.environmentVariable("SIGNING_KEYSTORE")
+        .orElse(providers.environmentVariable("SKYDROID_STORE"))
+        .orNull
+        ?.takeIf { it.isNotBlank() }
+    if (signingStore != null) {
+        val signingPassword = providers.environmentVariable("SIGNING_STORE_PASSWORD")
+            .orElse(providers.environmentVariable("SKYDROID_PASSWORD")).get()
+        val signingAlias = providers.environmentVariable("SIGNING_KEY_ALIAS")
+            .orNull?.takeIf { it.isNotBlank() } ?: "skydroid"
+        val signingKeyPassword = providers.environmentVariable("SIGNING_KEY_PASSWORD")
+            .orNull?.takeIf { it.isNotBlank() } ?: signingPassword
         signingConfigs.create("prototype") {
-            storeFile = file(releaseStore)
-            storePassword = providers.environmentVariable("SKYDROID_PASSWORD").get()
-            keyAlias = "skydroid"
-            keyPassword = storePassword
+            storeFile = file(signingStore)
+            storePassword = signingPassword
+            keyAlias = signingAlias
+            keyPassword = signingKeyPassword
         }
     }
     buildTypes {
@@ -39,7 +48,11 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (releaseStore != null) signingConfig = signingConfigs.getByName("prototype")
+            signingConfig = if (signingStore != null) {
+                signingConfigs.getByName("prototype")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
         debug { applicationIdSuffix = ".debug" }
     }
