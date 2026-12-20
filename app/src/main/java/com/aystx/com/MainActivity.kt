@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
     private val backend by lazy { BackendConfig(applicationContext) }
     private val readyToRun get() = when (backend.mode) {
         BackendMode.CHATGPT_SKYDIVE -> login.signedIn
-        BackendMode.GEMINI_LIVE -> backend.hasGeminiKey
+        BackendMode.SARVAM_AGENT -> backend.hasSarvamKey
     }
     private val setup by lazy { getSharedPreferences("setup", MODE_PRIVATE) }
     private val live get() = SkydiveForeground.active != null
@@ -205,7 +205,7 @@ class MainActivity : ComponentActivity() {
                     signInError ?: getString(R.string.sharing_notice),
                     if (login.signedIn) "Continue" else "Sign in with ChatGPT",
                     canSkip = true,
-                    skipLabel = "Use Gemini Live (Free Key)")
+                    skipLabel = "Use Sarvam GLM-5.3 Flash")
             } else {
                 val title = "I can use any app you ask me to"
                 val controls = getString(R.string.controls_name)
@@ -436,7 +436,7 @@ class MainActivity : ComponentActivity() {
         options.menu.add(R.string.sign_out).setOnMenuItemClickListener {
             accessDenied = false
             awaitingLogin = false
-            if (backend.mode == BackendMode.GEMINI_LIVE) backend.clearGeminiApiKey() else login.signOut()
+            if (backend.mode == BackendMode.SARVAM_AGENT) backend.clearSarvamApiKey() else login.signOut()
             setup.edit().remove("finished").apply()
             message = ""
             show(Page.SIGN_IN)
@@ -458,29 +458,29 @@ class MainActivity : ComponentActivity() {
             id = View.generateViewId()
             text = BackendMode.CHATGPT_SKYDIVE.label
         }
-        val geminiRadio = RadioButton(this).apply {
+        val sarvamRadio = RadioButton(this).apply {
             id = View.generateViewId()
-            text = BackendMode.GEMINI_LIVE.label
+            text = BackendMode.SARVAM_AGENT.label
         }
         group.addView(chatRadio)
-        group.addView(geminiRadio)
-        val initialMode = if (fromSignIn) BackendMode.GEMINI_LIVE else backend.mode
-        group.check(if (initialMode == BackendMode.GEMINI_LIVE) geminiRadio.id else chatRadio.id)
+        group.addView(sarvamRadio)
+        val initialMode = if (fromSignIn) BackendMode.SARVAM_AGENT else backend.mode
+        group.check(if (initialMode == BackendMode.SARVAM_AGENT) sarvamRadio.id else chatRadio.id)
 
         val keyInput = EditText(this).apply {
-            hint = "Google AI Studio API Key"
-            setText(backend.readGeminiApiKey().orEmpty())
+            hint = "Sarvam Token Factory API Key"
+            setText(backend.readSarvamApiKey().orEmpty())
             isSingleLine = true
         }
         val modelInput = EditText(this).apply {
-            hint = BackendConfig.DEFAULT_GEMINI_MODEL
-            setText(backend.geminiModel)
+            hint = BackendConfig.DEFAULT_SARVAM_MODEL
+            setText(backend.sarvamModel)
             isSingleLine = true
         }
         fun syncVisibility(checkedId: Int) {
-            val isGemini = checkedId == geminiRadio.id
-            keyInput.visibility = if (isGemini) View.VISIBLE else View.GONE
-            modelInput.visibility = if (isGemini) View.VISIBLE else View.GONE
+            val isSarvam = checkedId == sarvamRadio.id
+            keyInput.visibility = if (isSarvam) View.VISIBLE else View.GONE
+            modelInput.visibility = if (isSarvam) View.VISIBLE else View.GONE
         }
         syncVisibility(group.checkedRadioButtonId)
         group.setOnCheckedChangeListener { _, checkedId -> syncVisibility(checkedId) }
@@ -495,17 +495,17 @@ class MainActivity : ComponentActivity() {
             .setView(root)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton("Save") { _, _ ->
-                val chosen = if (group.checkedRadioButtonId == geminiRadio.id)
-                    BackendMode.GEMINI_LIVE else BackendMode.CHATGPT_SKYDIVE
-                if (chosen == BackendMode.GEMINI_LIVE) {
+                val chosen = if (group.checkedRadioButtonId == sarvamRadio.id)
+                    BackendMode.SARVAM_AGENT else BackendMode.CHATGPT_SKYDIVE
+                if (chosen == BackendMode.SARVAM_AGENT) {
                     val key = keyInput.text.toString().trim()
                     if (key.isEmpty()) {
-                        Toast.makeText(this, "Enter a Gemini API key first.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "Enter your Sarvam API key first.", Toast.LENGTH_SHORT).show()
                         return@setPositiveButton
                     }
-                    backend.saveGeminiApiKey(key)
+                    backend.saveSarvamApiKey(key)
                     val model = modelInput.text.toString().trim()
-                    if (model.isNotEmpty()) backend.geminiModel = model
+                    if (model.isNotEmpty()) backend.sarvamModel = model
                 }
                 backend.mode = chosen
                 accessDenied = false

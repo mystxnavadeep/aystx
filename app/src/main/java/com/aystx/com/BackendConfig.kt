@@ -11,8 +11,8 @@ import javax.crypto.KeyGenerator
 import javax.crypto.spec.GCMParameterSpec
 
 enum class BackendMode(val id: String, val label: String) {
-    CHATGPT_SKYDIVE("chatgpt_skydive", "ChatGPT Pro (Skydive)"),
-    GEMINI_LIVE("gemini_live", "Gemini Live API");
+    CHATGPT_SKYDIVE("chatgpt_skydive", "ChatGPT Pro (Skydive 30fps)"),
+    SARVAM_AGENT("sarvam_agent", "Sarvam GLM-5.3 Flash");
 
     companion object {
         fun fromId(id: String?): BackendMode =
@@ -21,42 +21,42 @@ enum class BackendMode(val id: String, val label: String) {
 }
 
 /**
- * Stores the active backend mode (ChatGPT Pro Skydive vs Gemini Live)
- * and encrypts a single Gemini API key in AndroidKeyStore (AES-GCM).
+ * Stores the active backend mode (ChatGPT Pro Skydive vs Sarvam GLM-5.3 Flash)
+ * and encrypts the Sarvam API key in AndroidKeyStore (AES-GCM).
  */
 class BackendConfig(context: Context) {
     private val prefs = context.getSharedPreferences("backend_config", Context.MODE_PRIVATE)
-    private val keyAlias = "aystx.gemini.key"
+    private val keyAlias = "aystx.sarvam.key"
 
     var mode: BackendMode
         get() = BackendMode.fromId(prefs.getString("mode", BackendMode.CHATGPT_SKYDIVE.id))
         set(value) { prefs.edit().putString("mode", value.id).apply() }
 
-    var geminiModel: String
-        get() = prefs.getString("gemini_model", DEFAULT_GEMINI_MODEL) ?: DEFAULT_GEMINI_MODEL
-        set(value) { prefs.edit().putString("gemini_model", value.trim()).apply() }
+    var sarvamModel: String
+        get() = prefs.getString("sarvam_model", DEFAULT_SARVAM_MODEL) ?: DEFAULT_SARVAM_MODEL
+        set(value) { prefs.edit().putString("sarvam_model", value.trim()).apply() }
 
-    val hasGeminiKey: Boolean
-        get() = prefs.contains("gemini_key_ct") && prefs.contains("gemini_key_iv")
+    val hasSarvamKey: Boolean
+        get() = prefs.contains("sarvam_key_ct") && prefs.contains("sarvam_key_iv")
 
-    fun saveGeminiApiKey(apiKey: String) {
+    fun saveSarvamApiKey(apiKey: String) {
         val clean = apiKey.trim()
         if (clean.isEmpty()) {
-            clearGeminiApiKey()
+            clearSarvamApiKey()
             return
         }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
         val ct = cipher.doFinal(clean.toByteArray(Charsets.UTF_8))
         prefs.edit()
-            .putString("gemini_key_ct", Base64.encodeToString(ct, Base64.NO_WRAP))
-            .putString("gemini_key_iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+            .putString("sarvam_key_ct", Base64.encodeToString(ct, Base64.NO_WRAP))
+            .putString("sarvam_key_iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
             .apply()
     }
 
-    fun readGeminiApiKey(): String? {
-        val ct = prefs.getString("gemini_key_ct", null) ?: return null
-        val iv = prefs.getString("gemini_key_iv", null) ?: return null
+    fun readSarvamApiKey(): String? {
+        val ct = prefs.getString("sarvam_key_ct", null) ?: return null
+        val iv = prefs.getString("sarvam_key_iv", null) ?: return null
         return runCatching {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(
@@ -68,8 +68,8 @@ class BackendConfig(context: Context) {
         }.getOrNull()
     }
 
-    fun clearGeminiApiKey() {
-        prefs.edit().remove("gemini_key_ct").remove("gemini_key_iv").apply()
+    fun clearSarvamApiKey() {
+        prefs.edit().remove("sarvam_key_ct").remove("sarvam_key_iv").apply()
     }
 
     private fun secretKey(): Key {
@@ -86,6 +86,6 @@ class BackendConfig(context: Context) {
     }
 
     companion object {
-        const val DEFAULT_GEMINI_MODEL = "models/gemini-live-1"
+        const val DEFAULT_SARVAM_MODEL = "glm5.3-flash"
     }
 }

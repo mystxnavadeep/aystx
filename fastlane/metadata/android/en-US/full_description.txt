@@ -2,4 +2,4 @@ Ask aystx to open an app, scroll a page or point out a button. Start a voice ses
 
 aystx uses Android Accessibility to read screen content, tap, scroll and type on your behalf. During a session, your screen and microphone audio are shared with your selected AI backend. Tap Stop to end sharing. Sessions end automatically after 10 minutes.
 
-Requires an ARM64 device running Android 13 or later and either a ChatGPT account with access to Skydive or a Google AI Studio Gemini API key. Based on Joyride by fun.inc and not affiliated with OpenAI or Google.
+Requires an ARM64 device running Android 13 or later and either a ChatGPT account with access to Skydive or a Sarvam Token Factory API key. Based on Joyride by fun.inc and not affiliated with OpenAI or Sarvam AI.

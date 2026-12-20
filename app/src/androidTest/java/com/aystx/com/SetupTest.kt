@@ -21,11 +21,11 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ListView
 import android.widget.TextView
-import android.widget.VideoView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.aystx.com.art.HomeView
 import com.aystx.com.art.GalaxyGuideView
+import com.aystx.com.art.RestrictedGuideCard
 import com.aystx.com.art.SetupView
 import com.aystx.com.art.WelcomeView
 import com.aystx.com.art.dp
@@ -119,18 +119,18 @@ class SetupTest {
                 }
                 fun help(retry: Boolean) = view.showAccessHelp(retry, { taps.add("info") }, { taps.add("guide") }, profile)
                 view.show("I can use any app you ask me to", "", "Enable app access", canSkip = true)
-                assertTrue(view.descendants().none { it is GalaxyGuideView || it is VideoView })
+                assertTrue(view.descendants().none { it is GalaxyGuideView || it is RestrictedGuideCard })
                 press("Skip for now")
                 press("Enable app access")
                 help(false)
                 val animation = view.descendants().filterIsInstance<GalaxyGuideView>().single()
                 help(false)
                 assertSame(animation, view.descendants().filterIsInstance<GalaxyGuideView>().single())
-                assertTrue(view.descendants().none { it is VideoView })
+                assertTrue(view.descendants().none { it is RestrictedGuideCard })
                 press("Open Accessibility")
                 press("Open App info")
                 help(true)
-                assertTrue(view.descendants().none { it is GalaxyGuideView || it is VideoView })
+                assertTrue(view.descendants().none { it is GalaxyGuideView || it is RestrictedGuideCard })
                 assertTrue(view.descendants().filterIsInstance<TextView>().any { "Scroll to Installed apps" in it.text })
                 press("Open Accessibility")
                 press("Still blocked?")
@@ -142,14 +142,14 @@ class SetupTest {
         }
     }
 
-    @Test fun stockGuideStillUsesVideoOnlyForRestrictedSettings() {
+    @Test fun stockGuideUsesNativeCardOnlyForRestrictedSettings() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val view = SetupView(context, true, {}, {}, {})
-            assertTrue(view.descendants().none { it is GalaxyGuideView || it is VideoView })
+            assertTrue(view.descendants().none { it is GalaxyGuideView || it is RestrictedGuideCard })
             view.showAccessHelp(false, {}, {})
-            assertEquals(1, view.descendants().count { it is VideoView })
+            assertEquals(1, view.descendants().count { it is RestrictedGuideCard })
             view.showAccessHelp(true, {}, {})
-            assertTrue(view.descendants().none { it is VideoView })
+            assertTrue(view.descendants().none { it is RestrictedGuideCard })
         }
     }
 
@@ -235,7 +235,7 @@ class SetupTest {
             scenario.awaitText("I can use any app you ask me to")
             scenario.awaitText(context.getString(R.string.enable_controls, context.getString(R.string.controls_name)))
             scenario.onActivity { a ->
-                assertTrue(a.controls().none { it is GalaxyGuideView || it is VideoView })
+                assertTrue(a.controls().none { it is GalaxyGuideView || it is RestrictedGuideCard })
                 assertTrue(a.button("Enable app access").isEnabled)
                 a.button("Skip for now").performClick()
             }

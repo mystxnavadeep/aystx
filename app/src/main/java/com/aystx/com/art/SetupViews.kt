@@ -7,14 +7,12 @@ import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Canvas
-import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.text.LineBreaker
-import android.media.AudioManager
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextPaint
@@ -24,12 +22,10 @@ import android.text.style.CharacterStyle
 import android.view.Gravity
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.View
-import android.view.ViewOutlineProvider
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.animation.OvershootInterpolator
 import android.widget.*
-import androidx.core.net.toUri
 import com.aystx.com.AccessGuide
 import com.aystx.com.R
 import kotlin.math.roundToInt
@@ -277,7 +273,7 @@ internal class SetupView(
         center = object : FrameLayout(context) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-                if (getChildAt(0) is VideoView || getChildAt(0) is GalaxyGuideView) return
+                if (getChildAt(0) is RestrictedGuideCard || getChildAt(0) is GalaxyGuideView) return
                 val side = minOf(context.dp(if (access) 344 else 280), measuredWidth, measuredHeight)
                 val exact = MeasureSpec.makeMeasureSpec(side, MeasureSpec.EXACTLY)
                 getChildAt(0).measure(exact, exact)
@@ -303,7 +299,7 @@ internal class SetupView(
             later.textSize = 15f
         }
         if (retrying) {
-            if (artwork is VideoView || artwork is GalaxyGuideView) {
+            if (artwork is RestrictedGuideCard || artwork is GalaxyGuideView) {
                 center.removeAllViews()
                 center.addView(context.illustration(SkyView.Scene.ACCESS),
                     FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT, Gravity.CENTER))
@@ -326,37 +322,19 @@ internal class SetupView(
             later.setText(R.string.open_accessibility)
             later.setOnClickListener { primary() }
         } else {
-            if (artwork !is VideoView) addGuideVideo()
+            if (artwork !is RestrictedGuideCard) addGuideCard()
             show(context.getString(R.string.access_help_title), context.getText(R.string.access_help),
                 context.getString(R.string.open_app_info))
             action.setOnClickListener { appInfo() }
         }
     }
 
-    private fun addGuideVideo() {
+    private fun addGuideCard() {
         center.removeAllViews()
-        center.addView(object : VideoView(context) {
-            override fun onVisibilityAggregated(isVisible: Boolean) {
-                super.onVisibilityAggregated(isVisible)
-                if (isVisible) start() else pause()
-            }
-        }.apply {
-            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-            outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height, context.dp(20).toFloat())
-                }
-            }
-            clipToOutline = true
-            setAudioFocusRequest(AudioManager.AUDIOFOCUS_NONE)
-            setOnPreparedListener { it.isLooping = true }
-            setOnErrorListener { _, _, _ ->
-                // Keep the written instructions and Settings shortcut usable.
-                visibility = GONE
-                true
-            }
-            setVideoURI("android.resource://${context.packageName}/${R.raw.allow_restricted_settings}".toUri())
-        }, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
+        center.addView(
+            RestrictedGuideCard(context),
+            FrameLayout.LayoutParams(context.dp(280), WRAP_CONTENT, Gravity.CENTER)
+        )
     }
 
     fun show(title: String, body: CharSequence, button: String, canSkip: Boolean = false, busy: Boolean = false, skipLabel: String = "Skip for now") {
@@ -367,6 +345,106 @@ internal class SetupView(
         action.alpha = if (busy) .6f else 1f
         later.text = skipLabel
         later.visibility = if (canSkip) VISIBLE else GONE
+    }
+}
+
+/** Native dark rounded App info card highlighting the top-right overflow menu. */
+internal class RestrictedGuideCard(context: Context) : LinearLayout(context) {
+    private val menuDot = TextView(context).apply {
+        text = "⋮"
+        setTextColor(Color.WHITE)
+        textSize = 20f
+        gravity = Gravity.CENTER
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(0x3378b6ff)
+            setStroke(context.dp(2), 0xff78b6ff.toInt())
+        }
+    }
+    private val pulse = ValueAnimator.ofFloat(1f, 1.12f).apply {
+        duration = 800L
+        repeatMode = ValueAnimator.REVERSE
+        repeatCount = ValueAnimator.INFINITE
+        addUpdateListener {
+            val scale = it.animatedValue as Float
+            menuDot.scaleX = scale
+            menuDot.scaleY = scale
+        }
+    }
+
+    init {
+        orientation = VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        setPadding(context.dp(20), context.dp(18), context.dp(20), context.dp(20))
+        background = GradientDrawable().apply {
+            setColor(0xff18181b.toInt())
+            cornerRadius = context.dp(20).toFloat()
+        }
+        val topBar = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(TextView(context).apply {
+                text = "←   ${context.getString(R.string.galaxy_app_info)}"
+                setTextColor(Color.WHITE)
+                textSize = 15f
+                typeface = Typeface.create(Typeface.DEFAULT, 600, false)
+            }, LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(menuDot, LayoutParams(context.dp(36), context.dp(36)))
+        }
+        addView(topBar, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        addView(ImageView(context).apply {
+            setImageDrawable(context.getDrawable(R.mipmap.ic_launcher))
+        }, LayoutParams(context.dp(56), context.dp(56)).apply {
+            topMargin = context.dp(14)
+        })
+        addView(TextView(context).apply {
+            text = context.getString(R.string.app_name)
+            setTextColor(Color.WHITE)
+            textSize = 18f
+            typeface = Typeface.create(Typeface.DEFAULT, 600, false)
+            gravity = Gravity.CENTER
+        }, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+            topMargin = context.dp(8)
+        })
+        val actions = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER
+            listOf("Archive", "Uninstall", "Force stop").forEach { label ->
+                addView(TextView(context).apply {
+                    text = label
+                    setTextColor(0xffb5b5ba.toInt())
+                    textSize = 11f
+                    setPadding(context.dp(12), context.dp(8), context.dp(12), context.dp(8))
+                    background = GradientDrawable().apply {
+                        setColor(0xff27272c.toInt())
+                        cornerRadius = context.dp(16).toFloat()
+                    }
+                }, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                    marginStart = context.dp(4)
+                    marginEnd = context.dp(4)
+                })
+            }
+        }
+        addView(actions, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+            topMargin = context.dp(14)
+        })
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        pulse.cancel()
+        if (isVisible && ValueAnimator.areAnimatorsEnabled()) {
+            pulse.start()
+        } else {
+            menuDot.scaleX = 1f
+            menuDot.scaleY = 1f
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        pulse.cancel()
+        super.onDetachedFromWindow()
     }
 }
 

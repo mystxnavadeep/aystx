@@ -80,7 +80,7 @@ class SkydiveForeground : android.app.Service() {
             check(ax.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME))
             peer = when (BackendConfig(this).mode) {
                 BackendMode.CHATGPT_SKYDIVE -> SkydivePeer(this, task, projection, captureSize())
-                BackendMode.GEMINI_LIVE -> GeminiLivePeer(this, task, projection, captureSize())
+                BackendMode.SARVAM_AGENT -> SarvamAgentPeer(this, task, projection, captureSize())
             }.also { it.start() }
             main.postDelayed(deadline, handshake.toLong())
             main.postDelayed({ end(getString(R.string.pill_timeout), timedOut = true) },

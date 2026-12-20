@@ -1,15 +1,15 @@
 # <img src="docs/icon.svg" width="40" height="40" align="absmiddle" alt=""> aystx
 
-Dual-backend Android screen-control assistant (`com.aystx.com`) supporting **ChatGPT Pro (Skydive)** and **Gemini Live API**, based on [Joyride](https://github.com/fundotinc/joyride).
+Dual-backend Android screen-control assistant (`com.aystx.com`) supporting **ChatGPT Pro (Skydive)** and **Sarvam GLM-5.3 Flash (Hybrid Accessibility Agent)**, based on [Joyride](https://github.com/fundotinc/joyride).
 
 **[Download Latest APK](https://github.com/mystxnavadeep/aystx/releases/latest)**
 
-You’ll need an ARM64 phone running **Android 13 or later** (SDK 33+), plus either a ChatGPT Pro account with Skydive access or a Google AI Studio Gemini API key.
+You’ll need an ARM64 phone running **Android 13 or later** (SDK 33+), plus either a ChatGPT Pro account with Skydive access or a Sarvam Token Factory API key.
 
 ## How to use
 
 1. Install `aystx.apk` from [Releases](https://github.com/mystxnavadeep/aystx/releases).
-2. Choose your AI backend: sign in with ChatGPT or tap **Use Gemini Live (Free Key)** to enter your Google AI Studio API key.
+2. Choose your AI backend: sign in with ChatGPT or tap **Use Sarvam GLM-5.3 Flash** to enter your Sarvam Token Factory API key.
 3. Tap **Enable app access**, then turn on **aystx Controls** in Android’s Accessibility settings.
 4. Tap **Start**.
 
